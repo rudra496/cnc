@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 // Base site URL. Uses NEXT_PUBLIC_BASE_PATH-aware absolute URLs for SEO.
-const SITE_URL = "https://rudra496.github.io/cnc";
+const SITE_URL = "https://rudrasarker.is-a.dev/cnc";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
