@@ -1,0 +1,86 @@
+{
+  "brand": "CNC Simulator Pro Assistant",
+  "networks": [
+    {
+      "name": "cnc_copilot",
+      "front_man": "cnc_copilot_assistant",
+      "hocon": "./cnc_copilot.network.json",
+      "description": "Control the live 3D Three.js CNC Simulator Pro: browse 28 example G-code programs, audit custom G-code for rapid plunges and spindle-off cuts, calculate deterministic feeds & speeds across 16 ISO materials and 15+ tools, and switch machine architectures.",
+      "tags": [
+        "agentified-website",
+        "cnc",
+        "gcode",
+        "threejs",
+        "manufacturing",
+        "engineering"
+      ],
+      "sample_queries": [
+        "What program, machine, material, and DRO coordinates are currently loaded in the 3D simulator?",
+        "Load the gear pocket example and audit it for safety risks and estimated machining cost.",
+        "Calculate feeds and speeds for Aluminum 6061-T6 using tool #1 (Ø6 carbide end mill).",
+        "Can you stream this G-code directly to my physical GRBL machine over USB?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Read-only G-code auditing and feeds/speeds calculations are exposed to peer agentic websites via bridge/bridge-actions.js."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "cnc_copilot",
+    "front_man": "cnc_copilot_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#0369a1"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "cnc_copilot",
+        "front_man": "cnc_copilot_assistant",
+        "aliases": [
+          "cnc_copilot",
+          "cnc_copilot_assistant"
+        ],
+        "url": "cnc_copilot"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_cnc_state",
+      "list_example_programs",
+      "inspect_gcode_program",
+      "calculate_feeds_and_speeds",
+      "load_example_program",
+      "load_custom_gcode",
+      "control_simulator"
+    ]
+  }
+}

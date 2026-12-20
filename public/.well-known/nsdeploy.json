@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "cnc_copilot",
+      "front_man": "cnc_copilot_assistant",
+      "aliases": [
+        "cnc_copilot",
+        "cnc_copilot_assistant"
+      ],
+      "url": "cnc_copilot"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "cnc_copilot"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}
