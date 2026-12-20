@@ -142,7 +142,6 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="stylesheet" href="./assistant.css" />
-        <script defer src="https://analytics.129-159-229-170.sslip.io/script.js" data-website-id="c6afed27-497e-4542-8774-d9aec3c11b61"></script>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
