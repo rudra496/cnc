@@ -636,7 +636,7 @@ function isSoftwareWebGL(): boolean {
     const ext = gl.getExtension("WEBGL_debug_renderer_info");
     if (!ext) return false;
     const r = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "");
-    return /swiftshader|llvmpipe|software|mesa offscreen|subzero/i.test(r);
+    return /swiftshader|llvmpipe|software|mesa offscreen|subzero|microsoft basic render|basic render driver|warp/i.test(r);
   } catch {
     return false;
   }
