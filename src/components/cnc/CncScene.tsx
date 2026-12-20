@@ -626,8 +626,24 @@ function CameraController() {
   return null;
 }
 
+// ---------- software WebGL check (keeps headless/low-end CPU rendering responsive) ----------
+function isSoftwareWebGL(): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    const c = document.createElement("canvas");
+    const gl = c.getContext("webgl2") || c.getContext("webgl");
+    if (!gl) return true;
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    if (!ext) return false;
+    const r = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "");
+    return /swiftshader|llvmpipe|software|mesa offscreen|subzero/i.test(r);
+  } catch {
+    return false;
+  }
+}
+
 // ---------- scene ----------
-function SceneContents() {
+function SceneContents({ lowPower }: { lowPower: boolean }) {
   const workpiece = useSimStore((s) => s.workpiece);
   const originDatum = useSimStore((s) => s.originDatum);
   const showGrid = useViewStore((s) => s.showGrid);
@@ -637,14 +653,14 @@ function SceneContents() {
 
   return (
     <>
-      <ambientLight intensity={0.65} />
+      <ambientLight intensity={lowPower ? 0.95 : 0.65} />
       <directionalLight
         position={[cx + 140, 220, cz + 140]}
         intensity={2.0}
-        castShadow
+        castShadow={!lowPower}
         shadow-bias={-0.0005}
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
         shadow-camera-left={-240}
         shadow-camera-right={240}
         shadow-camera-top={240}
@@ -657,11 +673,13 @@ function SceneContents() {
       {/* Underside Light for crystal clear bottom inspection */}
       <pointLight position={[cx, -180, cz]} intensity={1.8} color="#ffffff" />
 
-      <Environment resolution={256}>
-        <Lightformer intensity={2} position={[cx, 130, cz]} scale={[220, 220, 1]} color="#ffffff" />
-        <Lightformer intensity={1.2} position={[cx - 130, 70, cz + 90]} scale={[80, 130, 1]} color="#bcd4ff" />
-        <Lightformer intensity={1.2} position={[cx + 130, 70, cz - 90]} scale={[80, 130, 1]} color="#ffd9b3" />
-      </Environment>
+      {!lowPower && (
+        <Environment resolution={128}>
+          <Lightformer intensity={2} position={[cx, 130, cz]} scale={[220, 220, 1]} color="#ffffff" />
+          <Lightformer intensity={1.2} position={[cx - 130, 70, cz + 90]} scale={[80, 130, 1]} color="#bcd4ff" />
+          <Lightformer intensity={1.2} position={[cx + 130, 70, cz - 90]} scale={[80, 130, 1]} color="#ffd9b3" />
+        </Environment>
+      )}
 
       <MachineFrame />
       <Workpiece />
@@ -669,15 +687,17 @@ function SceneContents() {
       <SpindleHead />
       <ToolMarker />
 
-      <ContactShadows
-        position={[cx, -workpiece.height - 12, cz]}
-        opacity={0.4}
-        scale={420}
-        blur={2.4}
-        far={130}
-        resolution={512}
-        frames={1}
-      />
+      {!lowPower && (
+        <ContactShadows
+          position={[cx, -workpiece.height - 12, cz]}
+          opacity={0.4}
+          scale={420}
+          blur={2.4}
+          far={130}
+          resolution={256}
+          frames={1}
+        />
+      )}
 
       <Grid
         position={[cx, -workpiece.height - 12.5, cz]}
@@ -710,17 +730,18 @@ function SceneContents() {
 }
 
 export default function CncScene() {
+  const lowPower = useMemo(() => isSoftwareWebGL(), []);
   return (
     <Canvas
-      shadows
-      dpr={[1, 2]}
+      shadows={!lowPower}
+      dpr={lowPower ? 1 : [1, 2]}
       camera={{ position: [230, 190, 250], fov: 38, near: 1, far: 3000 }}
-      gl={{ antialias: true, preserveDrawingBuffer: true }}
+      gl={{ antialias: !lowPower, preserveDrawingBuffer: true }}
       style={{ width: "100%", height: "100%", background: "transparent" }}
     >
       <color attach="background" args={["#0b0d10"]} />
       <fog attach="fog" args={["#0b0d10", 400, 820]} />
-      <SceneContents />
+      <SceneContents lowPower={lowPower} />
       <ViewportHint />
     </Canvas>
   );
