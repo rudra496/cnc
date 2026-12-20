@@ -142,6 +142,8 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="stylesheet" href="./assistant.css" />
+        <link rel="modulepreload" href="./runtime/index.js" />
+        <script type="module" src="./site.js"></script>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

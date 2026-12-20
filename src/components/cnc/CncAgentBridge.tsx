@@ -247,8 +247,8 @@ export default function CncAgentBridge() {
 
     (window as unknown as Record<string, unknown>).__CNC_PRO_API__ = api;
 
-    // Load the static Open Agentic Web site.js once after hydration so #agent-app exists.
-    if (!document.getElementById("oaw-site-module")) {
+    // site.js is loaded early from layout.tsx <head>; guard against missing tag only.
+    if (!document.querySelector('script[src="./site.js"], #oaw-site-module')) {
       const s = document.createElement("script");
       s.id = "oaw-site-module";
       s.type = "module";

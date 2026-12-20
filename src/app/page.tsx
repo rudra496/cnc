@@ -130,18 +130,18 @@ export default function Home() {
               anything that cannot be undone before it happens. Peer sites can call 3 read-only actions via{" "}
               <code>bridge/action-bridge.html</code>.
             </p>
-            <p id="assistant-status" role="status">
+            <p id="assistant-status" role="status" suppressHydrationWarning>
               Connecting the assistant&hellip; If this message stays, the assistant could not load. You can still use
               the 3D simulator directly.
             </p>
           </div>
-          <div id="agent-app">
-            <div data-ns-slot="header"></div>
-            <div className="assistant-panels">
-              <div data-ns-slot="chat"></div>
-              <div data-ns-slot="agents"></div>
+          <div id="agent-app" suppressHydrationWarning>
+            <div data-ns-slot="header" suppressHydrationWarning></div>
+            <div className="assistant-panels" suppressHydrationWarning>
+              <div data-ns-slot="chat" suppressHydrationWarning></div>
+              <div data-ns-slot="agents" suppressHydrationWarning></div>
             </div>
-            <div data-ns-slot="settings"></div>
+            <div data-ns-slot="settings" suppressHydrationWarning></div>
           </div>
         </div>
       </section>

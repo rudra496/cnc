@@ -64,5 +64,11 @@ export class AssistantMount {
 }
 
 if (typeof window !== "undefined") {
-  await AssistantMount.start();
+  if (document.querySelector("#agent-app") && document.querySelector("#assistant-status")) {
+    await AssistantMount.start();
+  } else {
+    document.addEventListener("DOMContentLoaded", () => {
+      void AssistantMount.start();
+    }, { once: true });
+  }
 }
