@@ -675,7 +675,8 @@ function SceneContents() {
         scale={420}
         blur={2.4}
         far={130}
-        resolution={1024}
+        resolution={512}
+        frames={1}
       />
 
       <Grid
@@ -712,7 +713,7 @@ export default function CncScene() {
   return (
     <Canvas
       shadows
-      dpr={[1, 3]}
+      dpr={[1, 2]}
       camera={{ position: [230, 190, 250], fov: 38, near: 1, far: 3000 }}
       gl={{ antialias: true, preserveDrawingBuffer: true }}
       style={{ width: "100%", height: "100%", background: "transparent" }}
