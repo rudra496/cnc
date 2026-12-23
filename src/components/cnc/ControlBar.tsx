@@ -99,7 +99,7 @@ function StatusLamp({
   active,
   color,
 }: {
-  icon: React.ElementType;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
   label: string;
   value: string;
   active: boolean;
@@ -272,7 +272,7 @@ function ModeSelect({
   mode: MachineMode;
   onChange: (m: MachineMode) => void;
 }) {
-  const modes: { id: MachineMode; label: string; icon: React.ElementType }[] = [
+  const modes: { id: MachineMode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: "run", label: "Run", icon: Play },
     { id: "dry_run", label: "Dry", icon: FlaskConical },
     { id: "machine_lock", label: "Lock", icon: Lock },

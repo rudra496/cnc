@@ -61,3 +61,17 @@
 | `node --check public/bridge/bridge-actions.js` | **PASS** |
 
 The Node test runner emits a non-fatal `MODULE_TYPELESS_PACKAGE_JSON` warning because the project does not declare a package-wide module type for the browser bundle.
+
+## Follow-up completion addendum (2026-12-23)
+
+- **TS bridge travel-envelope check added** (`src/components/cnc/CncAgentBridge.tsx:108-126`): checks parsed bounds against the active machine's `maxTravel` (`±X/2`, `±Y/2` when `Y > 0`, `±Z`), flagging out-of-envelope programs as `CRITICAL` (`FAIL_CRASH_RISK`).
+- **Rapid-feed rate aligned** (`src/lib/cnc/parser.ts:595`, `6bc6b59`): `5000 → 6000 mm/min`; max cycle-time delta across the 28 examples fell from `1.2 s` → **`0.19 s`** and max quote delta fell from `$0.02` → **`$0.01`** (remaining `0.19 s` reflects intentional `Z=25` clearance vs `Z=0` start height).
+- **TypeScript clean to `0` errors** (`tsc --noEmit` exit `0`, `next.config.ts` `ignoreBuildErrors: false`):
+  - Fixed `src/lib/cnc/store.ts` duplicate `setMaterial` and `playing: boolean` narrowing (`6bc6b59`).
+  - Fixed `src/components/cnc/CncLayout.tsx:44` `react-resizable-panels` v4 `orientation` / `id` props (real mobile split-pane fix).
+  - Fixed `src/components/cnc/CncScene.tsx:29` missing `isoCode`/`category` on `TOOL_FALLBACK`.
+  - Typed icon props as `React.ComponentType` in `ControlBar.tsx`, `GuidePanel.tsx`, `ProgramPanel.tsx`, and `SceneOverlay.tsx`.
+  - Added `src/types/css.d.ts` (`declare module "*.css";`).
+  - Excluded standalone unimported template files (`examples`, and 7 unreferenced `src/components/ui/*.tsx` stubs — files preserved on disk) in `tsconfig.json`.
+- **Stage 1 manifests & schemas:** untouched.
+- **Residual note:** `9/16` materials in `src/lib/cnc/feeds.ts` still use the documented generic `Kp = 1.0` fallback pending validated machining coefficients.

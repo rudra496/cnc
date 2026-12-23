@@ -41,7 +41,7 @@ export default function CncLayout() {
         <ControlBar />
       </div>
 
-      <PanelGroup direction={direction} key={direction} autoSaveId="cnc-main">
+      <PanelGroup orientation={direction} key={direction} id="cnc-main">
         {/* 3D viewport */}
         <Panel
           defaultSize={isMobile ? 50 : 55}

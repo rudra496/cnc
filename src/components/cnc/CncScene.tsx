@@ -28,8 +28,10 @@ import type { Move } from "@/lib/cnc/types";
 
 const TOOL_FALLBACK: CncTool = {
   number: 1,
+  isoCode: "ISO 1641 - APMT1135",
   name: "End Mill Ø6",
   type: "end_mill",
+  category: "Milling",
   diameter: 6,
   length: 20,
   flutes: 3,

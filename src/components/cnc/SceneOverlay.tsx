@@ -54,7 +54,7 @@ function ToggleBtn({
   );
 }
 
-const PRESETS: { id: CameraPreset; icon: React.ElementType; label: string }[] = [
+const PRESETS: { id: CameraPreset; icon: React.ComponentType<{ className?: string }>; label: string }[] = [
   { id: "iso", icon: ScanEye, label: "Isometric View" },
   { id: "top", icon: ArrowDownUp, label: "Top View (XY)" },
   { id: "bottom", icon: ArrowUpDown, label: "Bottom View (Underside Inspection)" },

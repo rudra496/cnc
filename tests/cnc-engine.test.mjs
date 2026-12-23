@@ -579,3 +579,10 @@ test("seeded malformed and Unicode G-code fuzz inputs never throw or serialize n
     if (bridgeResult.ok) ok(!/\b(?:NaN|Infinity)\b/.test(JSON.stringify(bridgeResult)));
   }
 });
+
+test("bridge audit flags programs exceeding active machine travel envelope", () => {
+  const breach = bridgeApi.inspectGcode("G21 G90 M03 S8000\nG01 X999 F200\nM30");
+  equal(breach.ok, true);
+  equal(breach.riskVerdict, "FAIL_CRASH_RISK");
+  ok(breach.warnings.some((w) => w.severity === "CRITICAL" && /travel envelope/i.test(w.message)));
+});

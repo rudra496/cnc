@@ -105,6 +105,25 @@ function auditGcodeText(code: string, shopRateUsdHr = 65) {
     }
   }
 
+  const s = useSimStore.getState();
+  const machine = MACHINE_CATALOG.find((m) => m.id === s.machineId) ?? MACHINE_CATALOG[0];
+  const halfX = machine.maxTravel.x / 2;
+  const halfY = machine.maxTravel.y / 2;
+  const maxZ = machine.maxTravel.z;
+  const outOfTravel =
+    parsed.bounds.minX < -halfX ||
+    parsed.bounds.maxX > halfX ||
+    (machine.maxTravel.y > 0 && (parsed.bounds.minY < -halfY || parsed.bounds.maxY > halfY)) ||
+    parsed.bounds.minZ < -maxZ ||
+    parsed.bounds.maxZ > maxZ;
+  if (outOfTravel) {
+    warnings.push({
+      line: 1,
+      severity: "CRITICAL",
+      message: `Program exceeds ${machine.shortName} travel envelope (X ±${halfX}, ${machine.maxTravel.y > 0 ? `Y ±${halfY}, ` : ""}Z ±${maxZ} mm).`,
+    });
+  }
+
   const cycleSec = estimateCycleTime(parsed.moves);
   const suppliedRate = Number(shopRateUsdHr);
   const safeRate = Number.isFinite(suppliedRate)

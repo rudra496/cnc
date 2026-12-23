@@ -168,7 +168,7 @@ function Stat({
   value,
   color,
 }: {
-  icon: React.ElementType;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
   label: string;
   value: string;
   color: string;
