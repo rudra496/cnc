@@ -110,7 +110,6 @@ export interface SimState {
   toggleOptionalStop: () => void;
   toggleBlockSkip: () => void;
   setMachineMode: (m: MachineMode) => void;
-  setMaterial: (id: string) => void;
   tick: (dt: number) => void;
 }
 
@@ -461,7 +460,7 @@ export const useSimStore = create<SimState>((set, get) => ({
       }
     }
 
-    let playing = s.playing;
+    let playing: boolean = s.playing;
     if (idx >= moves.length) {
       idx = moves.length - 1;
       t = 1;

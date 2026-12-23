@@ -592,7 +592,7 @@ export function estimateCycleTime(moves: Move[]): number {
     if (m.type === "dwell") {
       time += m.dwell ?? 0;
     } else if (m.length > 0) {
-      const feedMmPerMin = m.type === "rapid" ? 5000 : m.feed > 0 ? m.feed : 100;
+      const feedMmPerMin = m.type === "rapid" ? 6000 : m.feed > 0 ? m.feed : 100;
       time += (m.length / feedMmPerMin) * 60;
     }
   }
