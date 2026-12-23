@@ -6,7 +6,7 @@
 //   RPM  = (Vc * 1000) / (pi * D)        Vc in m/min, D in mm
 //   Feed = fz * z * RPM                   fz = chip load mm/tooth, z = flutes
 //   MRR  = (WOC * DOC * Feed) / 1000      cm³/min  (inputs in mm & mm/min)
-//   Power = MRR * Kp                       kW,  Kp = material unit power
+//   Power = (MRR / 60) * Kp                kW,  Kp = material unit power
 
 import type { CncTool } from "./tools";
 import type { CncMaterial } from "./materials";
@@ -26,8 +26,8 @@ export interface FeedsResult {
 const SPINDLE_MAX_RPM = 24000;
 
 /**
- * Material unit-power constants, expressed in kW per (cm³/min) of removal.
- * These are the Kp coefficients used in  Power = MRR * Kp.
+ * Material unit-power constants, expressed in kW per (cm³/s) of removal.
+ * These are the Kp coefficients used in Power = (MRR / 60) * Kp, with MRR in cm³/min.
  * Per project spec: aluminum ~0.5, steel ~2.0, brass ~0.7, stainless ~2.5,
  * delrin ~0.2, wood ~0.3.
  */
@@ -107,9 +107,9 @@ export function calculateFeeds(
   // ---- MRR (cm³/min) = (WOC * DOC * Feed) / 1000 ----
   const mrr = (docRadial * docAxial * feed) / 1000;
 
-  // ---- Spindle power = MRR * Kp ----
+  // ---- Spindle power = (MRR / 60) * Kp ----
   const kp = getUnitPower(material.id);
-  const power = mrr * kp;
+  const power = (mrr / 60) * kp;
 
   // ---------------- Warnings ----------------
   if (fz > 0 && fz < 0.02) {

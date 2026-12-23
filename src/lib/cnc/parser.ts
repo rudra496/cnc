@@ -29,20 +29,35 @@ const DEG = Math.PI / 180;
 function tokenizeLine(raw: string, lineNo: number): RawLine {
   // Strip block delete and line number
   let s = raw.replace(/\r$/, "");
-  // Remove full-line/block comments `( ... )` possibly nested loosely
-  const commentMatch = s.match(/\(([^)]*)\)/g);
-  let comment: string | undefined;
-  if (commentMatch) {
-    comment = commentMatch.map((c) => c.slice(1, -1)).join(" ").trim();
-    s = s.replace(/\(([^)]*)\)/g, " ");
+  const comments: string[] = [];
+  let code = "";
+  let commentText = "";
+  let commentDepth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const char = s[i];
+    if (commentDepth > 0) {
+      if (char === "(") commentDepth++;
+      else if (char === ")") {
+        commentDepth--;
+        if (commentDepth === 0) {
+          if (commentText.trim()) comments.push(commentText.trim());
+          commentText = "";
+        }
+      } else {
+        commentText += char;
+      }
+    } else if (char === "(") {
+      commentDepth = 1;
+    } else if (char === ";") {
+      const remainder = s.slice(i + 1).trim();
+      if (remainder) comments.push(remainder);
+      break;
+    } else {
+      code += char;
+    }
   }
-  // `;` line comment
-  const semi = s.indexOf(";");
-  if (semi >= 0) {
-    const c = s.slice(semi + 1).trim();
-    if (c) comment = comment ? `${comment} ${c}` : c;
-    s = s.slice(0, semi);
-  }
+  const comment = comments.length ? comments.join(" ") : undefined;
+  s = code;
   // Remove leading slash (block skip) and N-number
   s = s.replace(/^\//, "").trim();
   // Tokenize words: letter + number (number may have sign and decimals)
@@ -152,6 +167,8 @@ export function parseGCode(source: string): ParseResult {
 
   let programName: string | undefined;
   let moveIndex = 0;
+  let moveLimitReached = false;
+  const maxMoves = 200_000;
 
   const pushMove = (
     type: MoveType,
@@ -161,12 +178,21 @@ export function parseGCode(source: string): ParseResult {
     comment: string | undefined,
     extra?: Partial<Move>,
   ) => {
+    if (moveLimitReached) return;
+    if (moves.length >= maxMoves) {
+      errors.push({ line: lineNo, message: `Program exceeds the ${maxMoves.toLocaleString()} move limit.` });
+      moveLimitReached = true;
+      return;
+    }
     let length: number;
     if (type === "rapid" || type === "linear") {
       length = Math.hypot(to.x - pos.x, to.y - pos.y, to.z - pos.z);
     } else if (type === "arc_cw" || type === "arc_ccw") {
       const sweep = extra?.sweep ?? 0;
-      length = (extra?.radius ?? 0) * sweep;
+      const helixDelta = extra?.plane === "XZ" ? to.y - pos.y
+        : extra?.plane === "YZ" ? to.x - pos.x
+          : to.z - pos.z;
+      length = Math.hypot((extra?.radius ?? 0) * sweep, helixDelta);
     } else {
       length = 0;
     }
@@ -202,12 +228,16 @@ export function parseGCode(source: string): ParseResult {
     return absMode ? v : current + v;
   };
 
-  for (let li = 0; li < lines.length; li++) {
+  for (let li = 0; li < lines.length && !moveLimitReached; li++) {
     const lineNo = li + 1;
     const raw = lines[li];
     if (!raw.trim()) continue;
     const tok = tokenizeLine(raw, lineNo);
     if (tok.words.length === 0) continue;
+    if (tok.words.some((word) => !Number.isFinite(word.value))) {
+      errors.push({ line: lineNo, message: "G-code contains a non-finite numeric value." });
+      continue;
+    }
 
     // Extract O-program number as program name
     const oWord = tok.words.find((w) => w.letter === "O");
@@ -236,7 +266,8 @@ export function parseGCode(source: string): ParseResult {
 
     // Apply M codes
     for (const mw of mWords) {
-      const code = Math.round(mw.value);
+      if (!Number.isInteger(mw.value)) continue;
+      const code = mw.value;
       switch (code) {
         case 0:
         case 1:
@@ -276,7 +307,8 @@ export function parseGCode(source: string): ParseResult {
     // non-motion modal (units, plane, abs/inc, etc.)
     let lineMotion: number | null = null;
     for (const gw of gWords) {
-      const code = Math.round(gw.value);
+      if (!Number.isInteger(gw.value)) continue;
+      const code = gw.value;
       switch (code) {
         case 0:
         case 1:
@@ -357,7 +389,7 @@ export function parseGCode(source: string): ParseResult {
 
     // Dwell
     if (lineMotion === 4) {
-      const seconds = p !== undefined ? p : q !== undefined ? q : 0;
+      const seconds = Math.max(0, p !== undefined ? p : q !== undefined ? q : 0);
       pushMove("dwell", { ...pos }, lineNo, raw, tok.comment, {
         dwell: seconds,
       });
@@ -365,7 +397,7 @@ export function parseGCode(source: string): ParseResult {
     }
 
     // G28 home
-    if (gWords.some((w) => Math.round(w.value) === 28)) {
+    if (gWords.some((w) => w.value === 28)) {
       // rapid to home (0,0,0) — but keep it visible
       pushMove("rapid", { x: 0, y: 0, z: 0 }, lineNo, raw, tok.comment);
       // reset canned cycle
@@ -377,6 +409,10 @@ export function parseGCode(source: string): ParseResult {
     const tx = resolveAxis(pos.x, x);
     const ty = resolveAxis(pos.y, y);
     const tz = resolveAxis(pos.z, z);
+    if (![tx, ty, tz].every(Number.isFinite)) {
+      errors.push({ line: lineNo, message: "G-code move resolves to a non-finite coordinate." });
+      continue;
+    }
 
     // Canned cycle (G81/82/83) handling — more accurate standard simulation
     if (cannedCycle !== null && (x !== undefined || y !== undefined || z !== undefined)) {
@@ -397,7 +433,7 @@ export function parseGCode(source: string): ParseResult {
         let peck = q !== undefined ? toMm(q) : 5; // Default peck depth if Q is missing
         if (peck <= 0) peck = 5; // Prevent infinite loop if Q is 0 or negative
         let currentZ = rPlane;
-        while (currentZ > depth) {
+        while (currentZ > depth && !moveLimitReached) {
           currentZ -= peck;
           if (currentZ < depth) currentZ = depth;
           pushMove("linear", { x: tx, y: ty, z: currentZ }, lineNo, raw, tok.comment);
@@ -413,7 +449,7 @@ export function parseGCode(source: string): ParseResult {
         pushMove("linear", { x: tx, y: ty, z: depth }, lineNo, raw, tok.comment);
         // G82 Dwell at bottom
         if (cannedCycle === 82 && p !== undefined) {
-          pushMove("dwell", { x: tx, y: ty, z: depth }, lineNo, raw, tok.comment, { dwell: p });
+          pushMove("dwell", { x: tx, y: ty, z: depth }, lineNo, raw, tok.comment, { dwell: Math.max(0, p) });
         }
         // 3) rapid retract to R plane
         pushMove("rapid", { x: tx, y: ty, z: rPlane }, lineNo, raw, tok.comment);
@@ -443,6 +479,11 @@ export function parseGCode(source: string): ParseResult {
         fromA = pos.y; fromB = pos.z;
         toA = ty; toB = tz;
         offA = j; offB = k;
+      }
+
+      if (r !== undefined && offA === undefined && offB === undefined && Math.hypot(toA - fromA, toB - fromB) < 1e-6) {
+        errors.push({ line: lineNo, message: "R-format arc cannot have identical start and end points." });
+        continue;
       }
 
       const a = arcInfo(

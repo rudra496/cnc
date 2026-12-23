@@ -9,11 +9,58 @@ import { TOOL_LIBRARY } from "@/lib/cnc/tools";
 import { calculateFeeds } from "@/lib/cnc/feeds";
 import { parseGCode, estimateCycleTime } from "@/lib/cnc/parser";
 
+const MAX_GCODE_LENGTH = 1_000_000;
+
+function clampOverride(value: number | undefined, min: number, max: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 100;
+  return Math.min(max, Math.max(min, value));
+}
+
+function cannedCycleMoveLines(code: string): Set<number> {
+  const cycleLines = new Set<number>();
+  let active = false;
+  const lines = code.split("\n");
+  for (let index = 0; index < lines.length; index++) {
+    let clean = "";
+    let commentDepth = 0;
+    for (let i = 0; i < lines[index].length; i++) {
+      const char = lines[index][i];
+      if (commentDepth > 0) {
+        if (char === "(") commentDepth++;
+        else if (char === ")") commentDepth--;
+      } else if (char === "(") commentDepth = 1;
+      else if (char === ";") break;
+      else clean += char;
+    }
+    for (const token of clean.match(/G\s*[-+]?(?:\d+\.?\d*|\.\d+)/gi) ?? []) {
+      const value = Number(token.slice(1).trim());
+      if (!Number.isInteger(value)) continue;
+      if (value === 0 || value === 1 || value === 2 || value === 3 || value === 80) active = false;
+      else if (value === 81 || value === 82 || value === 83) active = true;
+    }
+    if (active && /[XYZ]\s*[-+]?(?:\d|\.)/i.test(clean)) cycleLines.add(index + 1);
+  }
+  return cycleLines;
+}
+
 function auditGcodeText(code: string, shopRateUsdHr = 65) {
   if (typeof code !== "string" || code.trim().length < 3) {
     return { ok: false, reason: "G-code text is empty or too short." };
   }
+  if (code.length > MAX_GCODE_LENGTH) {
+    return { ok: false, reason: `G-code text exceeds the ${MAX_GCODE_LENGTH.toLocaleString()} character limit.` };
+  }
   const parsed = parseGCode(code);
+  if (parsed.errors.length > 0) {
+    return { ok: false, reason: `G-code contains ${parsed.errors.length} parse error(s).` };
+  }
+  if (parsed.moves.some((move) => !Number.isFinite(move.length) || !Object.values(move.to).every(Number.isFinite))) {
+    return { ok: false, reason: "G-code produced non-finite move geometry." };
+  }
+  if (!parsed.moves.some((move) => move.type !== "dwell" && move.length > 0)) {
+    return { ok: false, reason: "G-code contains no motion to simulate." };
+  }
+  const cycleLines = cannedCycleMoveLines(code);
   const warnings: Array<{ line: number; severity: string; message: string }> = [];
 
   for (const err of parsed.errors) {
@@ -31,7 +78,8 @@ function auditGcodeText(code: string, shopRateUsdHr = 65) {
     if (m.tool > 0) toolsUsed.add(m.tool);
     if (m.type === "rapid") {
       rapidDistanceMm += m.length;
-      if (m.to.z < 0 && m.from.z > m.to.z) {
+      const isCannedCycleMove = cycleLines.has(m.line);
+      if (m.to.z < 0 && m.from.z > m.to.z && !isCannedCycleMove) {
         warnings.push({
           line: m.line,
           severity: "CRITICAL",
@@ -58,7 +106,10 @@ function auditGcodeText(code: string, shopRateUsdHr = 65) {
   }
 
   const cycleSec = estimateCycleTime(parsed.moves);
-  const safeRate = Math.min(500, Math.max(10, Number(shopRateUsdHr) || 65));
+  const suppliedRate = Number(shopRateUsdHr);
+  const safeRate = Number.isFinite(suppliedRate)
+    ? Math.min(500, Math.max(10, suppliedRate))
+    : 65;
   const setupFeeUsd = 12;
   const machiningUsd = (cycleSec / 3600) * safeRate;
   const hasCritical = warnings.some((w) => w.severity === "CRITICAL");
@@ -136,6 +187,9 @@ export default function CncAgentBridge() {
       },
 
       listExamples(query?: string) {
+        if (query !== undefined && (typeof query !== "string" || query.length > 256)) {
+          return { ok: false, reason: "Search query must be a string of at most 256 characters." };
+        }
         const q = (query ?? "").trim().toLowerCase();
         const items = CNC_EXAMPLES.filter((ex) => {
           if (!q) return true;
@@ -155,6 +209,9 @@ export default function CncAgentBridge() {
       },
 
       inspectGcode(gcode?: string, shopRateUsdHr?: number) {
+        if (gcode !== undefined && gcode !== null && typeof gcode !== "string") {
+          return { ok: false, reason: "G-code must be provided as text." };
+        }
         const s = useSimStore.getState();
         const code = typeof gcode === "string" && gcode.trim().length > 0 ? gcode : s.source;
         return auditGcodeText(code, shopRateUsdHr);
@@ -167,6 +224,12 @@ export default function CncAgentBridge() {
         radialOverridePct?: number;
         feedOverridePct?: number;
       }) {
+        if (!args || typeof args !== "object" || Array.isArray(args)) {
+          return { ok: false, reason: "Feeds and speeds arguments must be an object." };
+        }
+        if (typeof args.materialId !== "string" || !Number.isFinite(Number(args.toolNumber))) {
+          return { ok: false, reason: "materialId and a finite toolNumber are required." };
+        }
         const material = MATERIAL_LIBRARY.find((m) => m.id === args.materialId);
         if (!material) {
           return {
@@ -182,9 +245,9 @@ export default function CncAgentBridge() {
           };
         }
         const res = calculateFeeds(tool, material, {
-          axialOverride: args.axialOverride,
-          radialOverridePct: args.radialOverridePct,
-          feedOverridePct: args.feedOverridePct,
+          axialOverride: clampOverride(args.axialOverride, 10, 100),
+          radialOverridePct: clampOverride(args.radialOverridePct, 10, 100),
+          feedOverridePct: clampOverride(args.feedOverridePct, 50, 150),
         });
         return {
           ok: true,
@@ -195,6 +258,7 @@ export default function CncAgentBridge() {
       },
 
       loadExample(exampleId: string, autoPlay = true) {
+        if (typeof exampleId !== "string") return { ok: false, reason: "exampleId must be a string." };
         const ex = CNC_EXAMPLES.find((e) => e.id === exampleId);
         if (!ex) {
           return { ok: false, reason: `Unknown exampleId "${exampleId}". Call website_list_example_programs first.` };
@@ -220,6 +284,9 @@ export default function CncAgentBridge() {
         machineId?: MachineType;
         materialId?: string;
       }) {
+        if (!args || typeof args !== "object" || Array.isArray(args)) {
+          return { ok: false, reason: "Simulator controls must be an object." };
+        }
         const store = useSimStore.getState();
         const applied: string[] = [];
         if (args.machineId) {
