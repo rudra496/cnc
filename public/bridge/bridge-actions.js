@@ -40,6 +40,9 @@ class BridgeActions {
         },
       },
       execute: (args) => {
+        if (!args || typeof args !== "object" || Array.isArray(args)) {
+          return { ok: false, reason: "Inspection arguments must be an object." };
+        }
         const res = CncEngine.inspectGcode(args.gcode, { shopRateUsdHr: args.shopRateUsdHr });
         if (!res.ok) return res;
         const { moves, ...summary } = res;

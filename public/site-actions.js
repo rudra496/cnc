@@ -66,7 +66,12 @@ export function registerActions(actions) {
     execute: async (args) => {
       const api = await waitForBridge();
       if (api) return api.inspectGcode(args?.gcode, args?.shopRateUsdHr);
-      if (args?.gcode) return CncEngine.inspectGcode(args.gcode, { shopRateUsdHr: args.shopRateUsdHr });
+      if (args?.gcode) {
+        const result = CncEngine.inspectGcode(args.gcode, { shopRateUsdHr: args.shopRateUsdHr });
+        if (!result.ok) return result;
+        const { moves, ...summary } = result;
+        return summary;
+      }
       return { ok: false, reason: "3D simulator bridge not mounted yet." };
     },
   });
@@ -110,7 +115,7 @@ export function registerActions(actions) {
     execute: async (args) => {
       const api = await waitForBridge();
       if (!api) return { ok: false, reason: "3D simulator bridge not mounted yet." };
-      return api.loadExample(args.exampleId, args.autoPlay !== false);
+      return api.loadExample(args?.exampleId, args?.autoPlay !== false);
     },
   });
 
@@ -131,7 +136,7 @@ export function registerActions(actions) {
     execute: async (args) => {
       const api = await waitForBridge();
       if (!api) return { ok: false, reason: "3D simulator bridge not mounted yet." };
-      return api.loadGcode(args.gcode, { autoPlay: args.autoPlay !== false, shopRateUsdHr: args.shopRateUsdHr });
+      return api.loadGcode(args?.gcode, { autoPlay: args?.autoPlay !== false, shopRateUsdHr: args?.shopRateUsdHr });
     },
   });
 
